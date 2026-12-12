@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MP Planner - 로컬 플래너</title>
+  <style>
+    :root {
+      --bg-sidebar-rail: #101626;
+      --bg-sidebar-tree: #141c30;
+      --bg-main: #111829;
+      --bg-card: #192238;
+      --bg-card-hover: #202b46;
+      --bg-input: #0e1424;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #4f86f7;
+      --accent-green: #22c55e;
+      --accent-orange: #f97316;
+      --danger: #ef4444;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: radial-gradient(circle at top left, #1e294b 0%, #090d16 55%, #060911 100%);
+      color: var(--text-primary);
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
+
+    .app-shell { display: flex; width: 100%; height: 100%; }
+
+    .nav-rail {
+      width: 60px;
+      background: var(--bg-sidebar-rail);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .rail-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: 0.15s;
+    }
+    .rail-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); }
+    .rail-btn.active {
+      background: rgba(79, 134, 247, 0.18);
+      color: var(--accent-blue);
+      box-shadow: inset 0 0 0 1px rgba(79, 134, 247, 0.35);
+    }
+    .rail-spacer { flex: 1; }
+    .rail-dots { display: flex; flex-direction: column; gap: 7px; padding-bottom: 6px; }
+    .dot-indicator { width: 9px; height: 9px; border-radius: 50%; }
+
+    .tree-sidebar {
+      width: 224px;
+      background: var(--bg-sidebar-tree);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      flex-shrink: 0;
+      overflow-y: auto;
+    }
+    .tree-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+      padding: 0 4px;
+    }
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
+
+    .tree-all-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      margin-bottom: 8px;
+      border: none;
+      background: transparent;
+      width: 100%;
+      text-align: left;
+    }
+    .tree-all-btn.active, .tree-all-btn:hover { background: rgba(255,255,255,0.07); color: var(--text-primary); }
+
+    .project-group { margin-bottom: 12px; }
+    .project-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+      border-radius: 7px;
+    }
+    .project-title:hover, .project-title.active { background: rgba(255,255,255,0.06); }
+    .sub-list { padding-left: 18px; margin-top: 3px; display: flex; flex-direction: column; gap: 2px; }
+    .sub-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .sub-item:hover, .sub-item.active { background: rgba(79, 134, 247, 0.15); color: #fff; }
+
+    .main-area { flex: 1; background: var(--bg-main); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+
+    .top-bar {
+      min-height: 58px;
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .top-left { display: flex; align-items: center; gap: 14px; }
+    .view-title { font-size: 19px; font-weight: 700; letter-spacing: -0.3px; }
+    .month-nav { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+    .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .pill-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+    .pill-btn:hover { background: var(--bg-card-hover); }
+    .pill-btn.primary { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; font-weight: 600; }
+    .pill-btn.primary:hover { filter: brightness(1.08); }
+    .pill-btn.danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+
+    .mobile-filter-bar {
+      display: none;
+      padding: 8px 16px;
+      gap: 8px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border-color);
+      background: var(--bg-sidebar-tree);
+      align-items: center;
+    }
+    .chip-filter {
+      padding: 5px 11px;
+      border-radius: 99px;
+      font-size: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip-filter.active { background: rgba(79, 134, 247, 0.2); border-color: var(--accent-blue); color: #fff; }
+
+    .view-body { flex: 1; overflow-y: auto; padding: 18px 22px 84px 22px; }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: var(--bg-card);
+    }
+    .cal-weekday {
+      text-align: center;
+      padding: 10px 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: rgba(0,0,0,0.2);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .cal-cell {
+      min-height: 100px;
+      padding: 7px;
+      border-right: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: 0.12s;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .cal-cell:nth-child(7n) { border-right: none; }
+    .cal-cell:hover { background: rgba(255,255,255,0.03); }
+    .cal-cell.other-month { opacity: 0.35; }
+    .cal-cell.selected { background: rgba(79, 134, 247, 0.14); }
+    .cal-date-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .cal-cell.today .cal-date-num, .cal-cell.selected .cal-date-num { background: #fff; color: #0b101d; }
+    .cal-event-chip {
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 5px;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 500;
+    }
+    .cal-dots-mobile { display: none; gap: 3px; justify-content: center; margin-top: 2px; }
+    .cal-dot { width: 5px; height: 5px; border-radius: 50%; }
+
+    .selected-day-panel {
+      margin-top: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+    }
+    .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+    .day-event-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.03);
+      margin-bottom: 6px;
+      font-size: 13px;
+      gap: 10px;
+    }
+
+    .filter-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .filter-tab {
+      padding: 6px 14px;
+      border-radius: 99px;
+      font-size: 12.5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .filter-tab.active { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); font-weight: 600; }
+
+    .task-table {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .task-head, .task-row {
+      display: grid;
+      grid-template-columns: 36px 1fr 110px 90px 115px 44px;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+      gap: 10px;
+    }
+    .task-head { font-size: 12px; color: var(--text-secondary); background: rgba(0,0,0,0.2); font-weight: 600; }
+    .task-row:last-child { border-bottom: none; }
+    .task-row:hover { background: rgba(255,255,255,0.025); }
+    .task-title-wrap { display: flex; flex-direction: column; gap: 3px; }
+    .task-title-text { font-size: 14px; font-weight: 500; }
+    .task-title-text.done { text-decoration: line-through; color: var(--text-muted); }
+    .task-meta { font-size: 11.5px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+    .status-doing { background: rgba(79, 134, 247, 0.22); color: #7aa7ff; }
+    .status-done { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
+    .status-todo { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+    .status-late { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+
+    .prio-high { background: rgba(249, 115, 22, 0.22); color: #fb923c; }
+    .prio-mid { background: rgba(234, 179, 8, 0.2); color: #facc15; }
+    .prio-low { background: rgba(148, 163, 184, 0.18); color: #94a3b8; }
+
+    .overall-progress-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      margin-bottom: 18px;
+    }
+    .progress-header { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; margin-bottom: 10px; }
+    .progress-track { width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent-blue), #60a5fa); border-radius: 99px; transition: width 0.25s ease; }
+    .todo-group-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .todo-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .todo-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.025);
+      margin-bottom: 6px;
+      gap: 10px;
+    }
+    .quick-add-row { display: flex; gap: 8px; margin-top: 10px; }
+    .checkbox-custom { width: 18px; height: 18px; accent-color: var(--accent-blue); cursor: pointer; flex-shrink: 0; }
+
+    .memo-layout { display: grid; grid-template-columns: 240px 1fr; gap: 16px; height: calc(100dvh - 122px); }
+    .memo-list-col {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .memo-card-item {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: rgba(255,255,255,0.03);
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .memo-card-item.active { background: rgba(79, 134, 247, 0.16); border-color: rgba(79, 134, 247, 0.4); }
+    .memo-editor-col {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .memo-title-input {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 20px;
+      font-weight: 700;
+      outline: none;
+      margin-bottom: 6px;
+      width: 100%;
+    }
+    .memo-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      margin: 10px 0;
+      flex-wrap: wrap;
+    }
+    .tool-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tool-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .memo-editable {
+      flex: 1;
+      overflow-y: auto;
+      outline: none;
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: var(--text-primary);
+      padding: 8px 4px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #172036;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 450px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+    .form-group { margin-bottom: 12px; }
+    .form-label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; }
+    .form-control {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+    .mobile-bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60px;
+      background: var(--bg-sidebar-rail);
+      border-top: 1px solid var(--border-color);
+      justify-content: space-around;
+      align-items: center;
+      z-index: 500;
+    }
+    .mobile-nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      cursor: pointer;
+      padding: 6px 14px;
+    }
+    .mobile-nav-btn.active { color: var(--accent-blue); font-weight: 600; }
+
+    @media (max-width: 820px) {
+      .nav-rail, .tree-sidebar { display: none; }
+      .mobile-filter-bar { display: flex; }
+      .mobile-bottom-nav { display: flex; }
+      .cal-cell { min-height: 58px; align-items: center; padding: 5px 2px; }
+      .cal-event-chip { display: none; }
+      .cal-dots-mobile { display: flex; }
+      .task-head { display: none; }
+      .task-row { grid-template-columns: 28px 1fr auto; gap: 8px; }
+      .task-hide-mobile { display: none; }
+      .memo-layout { grid-template-columns: 1fr; height: auto; }
+      .memo-list-col { max-height: 150px; }
+      .memo-editor-col { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="nav-rail">
+      <button class="rail-btn active" data-tab="calendar" title="캘린더">📅</button>
+      <button class="rail-btn" data-tab="tasks" title="할 일">☑</button>
+      <button class="rail-btn" data-tab="todos" title="To Do List">📋</button>
+      <button class="rail-btn" data-tab="memos" title="메모장">📝</button>
+      <div class="rail-spacer"></div>
+      <div class="rail-dots">
+        <span class="dot-indicator" style="background: var(--accent-blue)"></span>
+        <span class="dot-indicator" style="background: var(--accent-green)"></span>
+        <span class="dot-indicator" style="background: var(--accent-orange)"></span>
+      </div>
+    </aside>
+
+    <aside class="tree-sidebar">
+      <div class="tree-header">
+        <span>프로젝트 / 카테고리</span>
+        <button class="icon-btn" onclick="openCategoryModal()" title="카테고리 추가">+</button>
+      </div>
+      <button class="tree-all-btn active" id="filterAllBtn" onclick="selectCategory('all', 'all')">
+        <span>🗂️</span> <span>전체 보기</span>
+      </button>
+      <div id="categoryTreeContainer"></div>
+    </aside>
+
+    <main class="main-area">
+      <header class="top-bar">
+        <div class="top-left">
+          <h1 class="view-title" id="mainViewTitle">캘린더</h1>
+          <div class="month-nav" id="calendarMonthControls">
+            <button class="icon-btn" onclick="changeMonth(-1)">‹</button>
+            <span id="currentMonthLabel"></span>
+            <button class="icon-btn" onclick="changeMonth(1)">›</button>
+          </div>
+        </div>
+        <div class="top-right">
+          <button class="pill-btn" onclick="openBackupModal()">💾 로컬 백업/복원</button>
+          <button class="pill-btn primary" onclick="openAddModal()">+ 새로 만들기</button>
+        </div>
+      </header>
+
+      <div class="mobile-filter-bar" id="mobileFilterBar"></div>
+      <section class="view-body" id="viewBody"></section>
+    </main>
+  </div>
+
+  <nav class="mobile-bottom-nav">
+    <button class="mobile-nav-btn active" data-tab="calendar"><span>📅</span><span>캘린더</span></button>
+    <button class="mobile-nav-btn" data-tab="tasks"><span>☑️</span><span>할 일</span></button>
+    <button class="mobile-nav-btn" data-tab="todos"><span>📋</span><span>To Do</span></button>
+    <button class="mobile-nav-btn" data-tab="memos"><span>📝</span><span>메모장</span></button>
+  </nav>
+
+  <div class="modal-backdrop" id="itemModal">
+    <div class="modal-box">
+      <div class="modal-title" id="itemModalTitle">새 항목 추가</div>
+      <input type="hidden" id="editItemId" />
+      <div class="form-group">
+        <label class="form-label">제목</label>
+        <input type="text" class="form-control" id="inpTitle" placeholder="일정 또는 할 일 제목을 입력하세요" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">프로젝트</label>
+          <select class="form-control" id="inpProject" onchange="updateSubCategoryOptions()"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">세부 카테고리</label>
+          <select class="form-control" id="inpSub"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">날짜 / 마감일</label>
+          <input type="date" class="form-control" id="inpDate" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">시간 (선택)</label>
+          <input type="text" class="form-control" id="inpTime" placeholder="예: 10:00 - 11:00" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">상태</label>
+          <select class="form-control" id="inpStatus">
+            <option value="todo">진행 예정</option>
+            <option value="doing">진행 중</option>
+            <option value="done">완료</option>
+            <option value="late">지연됨</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">우선순위</label>
+          <select class="form-control" id="inpPriority">
+            <option value="high">높음</option>
+            <option value="mid" selected>보통</option>
+            <option value="low">낮음</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="pill-btn danger" id="btnDeleteItem" style="display:none; margin-right:auto;" onclick="deleteCurrentEditingItem()">삭제</button>
+        <button class="pill-btn" onclick="closeModal('itemModal')">취소</button>
+        <button class="pill-btn primary" onclick="saveItemFromModal()">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="categoryModal">
+    <div class="modal-box">
+      <div class="modal-title">새 프로젝트 / 세부 카테고리 추가</div>
+      <div class="form-group">
+        <label class="form-label">기존 프로젝트 선택 (선택 시 세부 카테고리 추가)</label>
+        <select class="form-control" id="catExistingProject" onchange="toggleNewProjectFields()">
+          <option value="__new__">+ 새 프로젝트 만들기</option>
+        </select>
+      </div>
+      <div class="form-group" id="newProjectFields">
+        <label class="form-label">새 프로젝트 이름</label>
+        <input type="text" class="form-control" id="newProjectName" placeholder="예: 사이드프로젝트" />
+        <label class="form-label" style="margin-top:8px;">색상</label>
+        <input type="color" class="form-control" id="newProjectColor" value="#a855f7" style="height:38px; padding:4px;" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">세부 카테고리 이름</label>
+        <input type="text" class="form-control" id="newSubName" placeholder="예: 기획, 테스트" />
+      </div>
+      <div class="modal-actions">
+        <button class="pill-btn" onclick="closeModal('categoryModal')">취소</button>
+        <button class="pill-btn primary" onclick="saveCategory()">추가</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="backupModal">
+    <div class="modal-box">
+      <div class="modal-title">로컬 데이터 백업 및 복원</div>
+      <p style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 14px;">
+        모든 일정, 할 일, To Do List, 메모는 이 브라우저의 로컬 저장소(<code>localStorage</code>)에만 저장됩니다. 파일로 백업하거나 다른 브라우저로 옮길 때 아래 기능을 사용하세요.
+      </p>
+      <div class="form-row" style="margin-bottom: 14px;">
+        <button class="pill-btn primary" style="justify-content:center;" onclick="exportBackupJSON()">⬇️ JSON 백업 다운로드</button>
+        <label class="pill-btn" style="justify-content:center; cursor:pointer;">
+          ⬆️ JSON 파일 복원
+          <input type="file" accept=".json" style="display:none" onchange="importBackupJSON(event)" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="pill-btn danger" style="margin-right:auto;" onclick="resetToSampleData()">샘플 데이터 초기화</button>
+        <button class="pill-btn" onclick="closeModal('backupModal')">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "mp_local_planner_data_v1";
+
+    function formatYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    const now = new Date();
+    const todayYMD = formatYMD(now);
+    const day2YMD = formatYMD(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2));
+    const day5YMD = formatYMD(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 5));
+
+    const defaultData = {
+      categories: [
+        { id: "work", name: "업무", color: "#4f86f7", subs: ["기획", "개발", "디자인"] },
+        { id: "personal", name: "개인", color: "#22c55e", subs: ["학습", "운동", "생활"] },
+        { id: "server", name: "서버운영", color: "#f97316", subs: ["인프라", "모니터링", "배포"] }
+      ],
+      items: [
+        { id: "i1", title: "분기 기획안 업데이트", project: "work", sub: "기획", date: todayYMD, time: "10:00 - 11:00", status: "doing", priority: "high" },
+        { id: "i2", title: "개발 스프린트 준비", project: "work", sub: "개발", date: day2YMD, time: "14:00 - 15:30", status: "doing", priority: "mid" },
+        { id: "i3", title: "디자인 시안 피드백 반영", project: "work", sub: "디자인", date: todayYMD, time: "16:00 - 17:00", status: "done", priority: "mid" },
+        { id: "i4", title: "운동 30분", project: "personal", sub: "운동", date: todayYMD, time: "18:30 - 19:30", status: "doing", priority: "low" },
+        { id: "i5", title: "인프라 용량 점검", project: "server", sub: "인프라", date: day5YMD, time: "09:00 - 10:00", status: "todo", priority: "high" }
+      ],
+      todos: [
+        { id: "td1", title: "기획안 1차 작성", project: "work", done: true },
+        { id: "td2", title: "개발 이슈 정리", project: "work", done: false },
+        { id: "td3", title: "디자인 시안 검토", project: "work", done: false },
+        { id: "td4", title: "운동하기 (30분)", project: "personal", done: true },
+        { id: "td5", title: "온라인 강의 수강", project: "personal", done: false },
+        { id: "td6", title: "서버 모니터링 확인", project: "server", done: true },
+        { id: "td7", title: "다음 배포 계획 작성", project: "server", done: false }
+      ],
+      memos: [
+        {
+          id: "m1",
+          title: "3월 개발 회의록",
+          project: "work",
+          folder: "회의록",
+          updatedAt: "방금 전",
+          html: "<div><b>회의 안건</b></div><ul><li>스프린트 범위 및 일정 확정</li><li>주요 개발 이슈 공유</li><li>다음 배포 계획 논의</li></ul><div><br><b>결정 사항</b></div><div>☑ 스프린트 일정 확정</div><div>☐ 이슈 우선순위 재정렬</div>"
+        },
+        {
+          id: "m2",
+          title: "서버 점검 체크리스트",
+          project: "server",
+          folder: "운영 가이드",
+          updatedAt: "오늘",
+          html: "<div>• CPU / 메모리 / 디스크 사용률 확인</div><div>• 에러 로그 및 백업 상태 점검</div>"
+        }
+      ]
+    };
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
+          return JSON.parse(JSON.stringify(defaultData));
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return JSON.parse(JSON.stringify(defaultData));
+      }
+    }
+
+    let appData = loadData();
+    let state = {
+      tab: "calendar",
+      projectFilter: "all",
+      subFilter: "all",
+      calYear: now.getFullYear(),
+      calMonth: now.getMonth(),
+      selectedDate: todayYMD,
+      taskStatusFilter: "all",
+      activeMemoId: appData.memos[0]?.id || null
+    };
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    function getProject(projId) {
+      return appData.categories.find(c => c.id === projId) || { id: projId, name: "기타", color: "#94a3b8", subs: [] };
+    }
+
+    function matchesCategory(obj) {
+      if (state.projectFilter !== "all" && obj.project !== state.projectFilter) return false;
+      if (state.subFilter !== "all" && obj.sub && obj.sub !== state.subFilter) return false;
+      return true;
+    }
+
+    function selectCategory(projId, subName = "all") {
+      state.projectFilter = projId;
+      state.subFilter = subName;
+      renderAll();
+    }
+
+    function switchTab(tabName) {
+      state.tab = tabName;
+      document.querySelectorAll(".rail-btn, .mobile-nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+      renderAll();
+    }
+
+    document.querySelectorAll(".rail-btn, .mobile-nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function renderSidebarAndFilters() {
+      const allBtn = document.getElementById("filterAllBtn");
+      allBtn.classList.toggle("active", state.projectFilter === "all" && state.subFilter === "all");
+
+      const treeEl = document.getElementById("categoryTreeContainer");
+      treeEl.innerHTML = appData.categories.map(cat => {
+        const isProjActive = state.projectFilter === cat.id && state.subFilter === "all";
+        const subsHtml = (cat.subs || []).map(sub => {
+          const isSubActive = state.projectFilter === cat.id && state.subFilter === sub;
+          return `<div class="sub-item ${isSubActive ? "active" : ""}" onclick="selectCategory('${cat.id}', '${sub}')">
+            <span>└ ${sub}</span>
+          </div>`;
+        }).join("");
+        return `
+          <div class="project-group">
+            <div class="project-title ${isProjActive ? "active" : ""}" onclick="selectCategory('${cat.id}', 'all')">
+              <span style="width:9px;height:9px;border-radius:50%;background:${cat.color};display:inline-block;"></span>
+              <span>${cat.name}</span>
+            </div>
+            <div class="sub-list">${subsHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      const mobileBar = document.getElementById("mobileFilterBar");
+      mobileBar.innerHTML = `
+        <button class="chip-filter ${state.projectFilter === "all" ? "active" : ""}" onclick="selectCategory('all', 'all')">전체</button>
+        ${appData.categories.map(cat => `
+          <button class="chip-filter ${state.projectFilter === cat.id ? "active" : ""}" onclick="selectCategory('${cat.id}', 'all')">
+            <span style="width:7px;height:7px;border-radius:50%;background:${cat.color};"></span>
+            <span>${cat.name}</span>
+          </button>
+        `).join("")}
+      `;
+    }
+
+    function renderTopHeader() {
+      const titleMap = { calendar: "캘린더", tasks: "할 일", todos: "To Do List", memos: "메모장" };
+      document.getElementById("mainViewTitle").textContent = titleMap[state.tab];
+      const monthCtrl = document.getElementById("calendarMonthControls");
+      monthCtrl.style.display = state.tab === "calendar" ? "flex" : "none";
+      document.getElementById("currentMonthLabel").textContent = `${state.calYear}년 ${state.calMonth + 1}월`;
+    }
+
+    function changeMonth(delta) {
+      const d = new Date(state.calYear, state.calMonth + delta, 1);
+      state.calYear = d.getFullYear();
+      state.calMonth = d.getMonth();
+      renderCalendarView();
+    }
+
+    function renderCalendarView() {
+      const body = document.getElementById("viewBody");
+      const firstDay = new Date(state.calYear, state.calMonth, 1);
+      const startWeekday = firstDay.getDay();
+      const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+      const daysInPrevMonth = new Date(state.calYear, state.calMonth, 0).getDate();
+
+      const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
+      let cellsHtml = weekdays.map(w => `<div class="cal-weekday">${w}</div>`).join("");
+
+      for (let i = 0; i < 42; i++) {
+        let cellYear = state.calYear;
+        let cellMonth = state.calMonth;
+        let dayNum;
+        let isOtherMonth = false;
+
+        if (i < startWeekday) {
+          dayNum = daysInPrevMonth - startWeekday + i + 1;
+          cellMonth -= 1;
+          isOtherMonth = true;
+        } else if (i >= startWeekday + daysInMonth) {
+          dayNum = i - (startWeekday + daysInMonth) + 1;
+          cellMonth += 1;
+          isOtherMonth = true;
+        } else {
+          dayNum = i - startWeekday + 1;
+        }
+
+        const actualDate = new Date(cellYear, cellMonth, dayNum);
+        const ymd = formatYMD(actualDate);
+        const dayItems = appData.items.filter(it => it.date === ymd && matchesCategory(it));
+
+        const chipsHtml = dayItems.slice(0, 3).map(it => {
+          const proj = getProject(it.project);
+          return `<div class="cal-event-chip" style="background:${proj.color}" onclick="event.stopPropagation(); openEditModal('${it.id}')">${it.title}</div>`;
+        }).join("");
+
+        const dotsHtml = dayItems.slice(0, 4).map(it => {
+          const proj = getProject(it.project);
+          return `<span class="cal-dot" style="background:${proj.color}"></span>`;
+        }).join("");
+
+        const classes = ["cal-cell"];
+        if (isOtherMonth) classes.push("other-month");
+        if (ymd === todayYMD) classes.push("today");
+        if (ymd === state.selectedDate) classes.push("selected");
+
+        cellsHtml += `
+          <div class="${classes.join(" ")}" onclick="selectCalendarDate('${ymd}')">
+            <span class="cal-date-num">${dayNum}</span>
+            ${chipsHtml}
+            <div class="cal-dots-mobile">${dotsHtml}</div>
+          </div>
+        `;
+      }
+
+      const selectedItems = appData.items.filter(it => it.date === state.selectedDate && matchesCategory(it));
+      const selectedRowsHtml = selectedItems.length
+        ? selectedItems.map(it => {
+            const proj = getProject(it.project);
+            return `
+              <div class="day-event-row">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span style="width:9px;height:9px;border-radius:50%;background:${proj.color};"></span>
+                  <div>
+                    <div style="font-weight:600;">${it.title}</div>
+                    <div style="font-size:11.5px;color:var(--text-secondary);">${it.time || "종일"} · ${proj.name} · ${it.sub}</div>
+                  </div>
+                </div>
+                <button class="pill-btn" onclick="openEditModal('${it.id}')">수정</button>
+              </div>
+            `;
+          }).join("")
+        : `<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">선택한 날짜에 일정이 없습니다.</div>`;
+
+      body.innerHTML = `
+        <div class="calendar-grid">${cellsHtml}</div>
+        <div class="selected-day-panel">
+          <div class="panel-header">
+            <span>${state.selectedDate} 일정 (${selectedItems.length}건)</span>
+            <button class="pill-btn" onclick="openAddModal('${state.selectedDate}')">+ 이 날에 추가</button>
+          </div>
+          ${selectedRowsHtml}
+        </div>
+      `;
+    }
+
+    function selectCalendarDate(ymd) {
+      state.selectedDate = ymd;
+      renderCalendarView();
+    }
+
+    const statusLabelMap = { todo: "진행 예정", doing: "진행 중", done: "완료", late: "지연됨" };
+    const statusClassMap = { todo: "status-todo", doing: "status-doing", done: "status-done", late: "status-late" };
+    const prioLabelMap = { high: "높음", mid: "보통", low: "낮음" };
+    const prioClassMap = { high: "prio-high", mid: "prio-mid", low: "prio-low" };
+
+    function renderTasksView() {
+      const body = document.getElementById("viewBody");
+      const filtered = appData.items.filter(it => {
+        if (!matchesCategory(it)) return false;
+        if (state.taskStatusFilter !== "all" && it.status !== state.taskStatusFilter) return false;
+        return true;
+      });
+
+      const tabs = [
+        { key: "all", label: "전체" },
+        { key: "doing", label: "진행 중" },
+        { key: "done", label: "완료" },
+        { key: "late", label: "지연됨" }
+      ];
+
+      const rowsHtml = filtered.length
+        ? filtered.map(it => {
+            const proj = getProject(it.project);
+            const isDone = it.status === "done";
+            return `
+              <div class="task-row">
+                <input type="checkbox" class="checkbox-custom" ${isDone ? "checked" : ""} onchange="toggleTaskDone('${it.id}')" />
+                <div class="task-title-wrap">
+                  <span class="task-title-text ${isDone ? "done" : ""}" onclick="openEditModal('${it.id}')" style="cursor:pointer;">${it.title}</span>
+                  <div class="task-meta">
+                    <span style="width:7px;height:7px;border-radius:50%;background:${proj.color};display:inline-block;"></span>
+                    <span>${proj.name} · ${it.sub}</span>
+                  </div>
+                </div>
+                <div class="task-hide-mobile">
+                  <button class="badge ${statusClassMap[it.status]}" onclick="cycleTaskStatus('${it.id}')">${statusLabelMap[it.status]}</button>
+                </div>
+                <div class="task-hide-mobile">
+                  <span class="badge ${prioClassMap[it.priority]}">${prioLabelMap[it.priority]}</span>
+                </div>
+                <div class="task-hide-mobile" style="font-size:12.5px;color:var(--text-secondary);">📅 ${it.date}</div>
+                <div>
+                  <button class="icon-btn" onclick="openEditModal('${it.id}')" title="수정">⋯</button>
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px;">조건에 맞는 할 일이 없습니다.</div>`;
+
+      body.innerHTML = `
+        <div class="filter-tabs">
+          ${tabs.map(t => `<button class="filter-tab ${state.taskStatusFilter === t.key ? "active" : ""}" onclick="setTaskFilter('${t.key}')">${t.label}</button>`).join("")}
+        </div>
+        <div class="task-table">
+          <div class="task-head">
+            <span></span>
+            <span>할 일</span>
+            <span>상태</span>
+            <span>우선순위</span>
+            <span>마감일</span>
+            <span></span>
+          </div>
+          ${rowsHtml}
+        </div>
+      `;
+    }
+
+    function setTaskFilter(key) {
+      state.taskStatusFilter = key;
+      renderTasksView();
+    }
+
+    function toggleTaskDone(id) {
+      const item = appData.items.find(i => i.id === id);
+      if (!item) return;
+      item.status = item.status === "done" ? "doing" : "done";
+      saveData();
+      renderTasksView();
+    }
+
+    function cycleTaskStatus(id) {
+      const order = ["todo", "doing", "done", "late"];
+      const item = appData.items.find(i => i.id === id);
+      if (!item) return;
+      const nextIdx = (order.indexOf(item.status) + 1) % order.length;
+      item.status = order[nextIdx];
+      saveData();
+      renderTasksView();
+    }
+
+    function renderTodosView() {
+      const body = document.getElementById("viewBody");
+      const visibleTodos = appData.todos.filter(t => matchesCategory(t));
+      const totalCount = visibleTodos.length;
+      const doneCount = visibleTodos.filter(t => t.done).length;
+      const totalPct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+
+      const targetProjects = state.projectFilter === "all"
+        ? appData.categories
+        : appData.categories.filter(c => c.id === state.projectFilter);
+
+      const groupsHtml = targetProjects.map(cat => {
+        const catTodos = appData.todos.filter(t => t.project === cat.id);
+        const cTotal = catTodos.length;
+        const cDone = catTodos.filter(t => t.done).length;
+        const cPct = cTotal ? Math.round((cDone / cTotal) * 100) : 0;
+
+        const itemsHtml = catTodos.map(td => `
+          <div class="todo-item-row">
+            <label style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;">
+              <input type="checkbox" class="checkbox-custom" ${td.done ? "checked" : ""} onchange="toggleTodoItem('${td.id}')" />
+              <span style="font-size:13.5px;${td.done ? "text-decoration:line-through;color:var(--text-muted);" : ""}">${td.title}</span>
+            </label>
+            <button class="icon-btn" onclick="deleteTodoItem('${td.id}')" title="삭제">✕</button>
+          </div>
+        `).join("");
+
+        return `
+          <div class="todo-group-card">
+            <div class="todo-group-head">
+              <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;">
+                <span style="width:9px;height:9px;border-radius:50%;background:${cat.color};"></span>
+                <span>${cat.name} (${cDone}/${cTotal})</span>
+              </div>
+              <span style="font-size:13px;font-weight:700;color:${cat.color};">${cPct}%</span>
+            </div>
+            ${itemsHtml || `<div style="font-size:12.5px;color:var(--text-muted);padding:4px 0;">항목이 없습니다.</div>`}
+            <div class="quick-add-row">
+              <input type="text" class="form-control" id="quickTodo_${cat.id}" placeholder="${cat.name} 항목 추가..." onkeydown="if(event.key==='Enter') addQuickTodo('${cat.id}')" />
+              <button class="pill-btn" onclick="addQuickTodo('${cat.id}')">+ 추가</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      body.innerHTML = `
+        <div class="overall-progress-card">
+          <div class="progress-header">
+            <span style="font-weight:700;">전체 진행률</span>
+            <span style="font-weight:700;color:var(--accent-blue);">${totalPct}% (${doneCount} / ${totalCount})</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${totalPct}%"></div>
+          </div>
+        </div>
+        ${groupsHtml}
+      `;
+    }
+
+    function toggleTodoItem(id) {
+      const td = appData.todos.find(t => t.id === id);
+      if (!td) return;
+      td.done = !td.done;
+      saveData();
+      renderTodosView();
+    }
+
+    function addQuickTodo(projectId) {
+      const input = document.getElementById(`quickTodo_${projectId}`);
+      const title = input.value.trim();
+      if (!title) return;
+      appData.todos.push({ id: "td_" + Date.now(), title, project: projectId, done: false });
+      input.value = "";
+      saveData();
+      renderTodosView();
+    }
+
+    function deleteTodoItem(id) {
+      appData.todos = appData.todos.filter(t => t.id !== id);
+      saveData();
+      renderTodosView();
+    }
+
+    function renderMemosView() {
+      const body = document.getElementById("viewBody");
+      const visibleMemos = appData.memos.filter(m => matchesCategory(m));
+      if (!visibleMemos.some(m => m.id === state.activeMemoId)) {
+        state.activeMemoId = visibleMemos[0]?.id || null;
+      }
+      const activeMemo = appData.memos.find(m => m.id === state.activeMemoId) || null;
+
+      const listHtml = visibleMemos.map(m => {
+        const proj = getProject(m.project);
+        return `
+          <div class="memo-card-item ${m.id === state.activeMemoId ? "active" : ""}" onclick="selectMemo('${m.id}')">
+            <div style="font-size:13.5px;font-weight:600;margin-bottom:4px;">${m.title || "제목 없음"}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
+              <span style="width:7px;height:7px;border-radius:50%;background:${proj.color};"></span>
+              <span>${proj.name} · ${m.folder || "일반"}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const editorHtml = activeMemo
+        ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+            <input type="text" class="memo-title-input" id="memoTitleInput" value="${activeMemo.title.replace(/"/g, "&quot;")}" oninput="updateActiveMemo()" />
+            <button class="pill-btn danger" onclick="deleteActiveMemo()">삭제</button>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);">
+            ${getProject(activeMemo.project).name} · ${activeMemo.folder || "일반"} · 수정됨 ${activeMemo.updatedAt}
+          </div>
+          <div class="memo-toolbar">
+            <button class="tool-btn" onclick="execMemoCmd('bold')"><b>B</b></button>
+            <button class="tool-btn" onclick="execMemoCmd('italic')"><i>I</i></button>
+            <button class="tool-btn" onclick="execMemoCmd('underline')"><u>U</u></button>
+            <button class="tool-btn" onclick="execMemoCmd('strikeThrough')"><s>S</s></button>
+            <button class="tool-btn" onclick="execMemoCmd('insertUnorderedList')">• 목록</button>
+            <button class="tool-btn" onclick="insertMemoCheckbox()">☐ 체크</button>
+          </div>
+          <div class="memo-editable" id="memoEditableArea" contenteditable="true" oninput="updateActiveMemo()">${activeMemo.html}</div>
+        `
+        : `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--text-muted);gap:10px;">
+             <div>메모가 없습니다.</div>
+             <button class="pill-btn primary" onclick="createNewMemo()">+ 새 메모 만들기</button>
+           </div>`;
+
+      body.innerHTML = `
+        <div class="memo-layout">
+          <div class="memo-list-col">
+            <button class="pill-btn primary" style="justify-content:center;" onclick="createNewMemo()">+ 새 메모</button>
+            ${listHtml || `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:12px;">표시할 메모가 없습니다.</div>`}
+          </div>
+          <div class="memo-editor-col">${editorHtml}</div>
+        </div>
+      `;
+    }
+
+    function selectMemo(id) {
+      state.activeMemoId = id;
+      renderMemosView();
+    }
+
+    function createNewMemo() {
+      const projId = state.projectFilter !== "all" ? state.projectFilter : "work";
+      const newMemo = {
+        id: "m_" + Date.now(),
+        title: "새 메모",
+        project: projId,
+        folder: "일반",
+        updatedAt: "방금 전",
+        html: "<div>내용을 입력하세요...</div>"
+      };
+      appData.memos.unshift(newMemo);
+      state.activeMemoId = newMemo.id;
+      saveData();
+      renderMemosView();
+    }
+
+    function updateActiveMemo() {
+      const memo = appData.memos.find(m => m.id === state.activeMemoId);
+      if (!memo) return;
+      const titleEl = document.getElementById("memoTitleInput");
+      const areaEl = document.getElementById("memoEditableArea");
+      if (titleEl) memo.title = titleEl.value;
+      if (areaEl) memo.html = areaEl.innerHTML;
+      memo.updatedAt = "방금 전";
+      saveData();
+    }
+
+    function deleteActiveMemo() {
+      if (!state.activeMemoId) return;
+      appData.memos = appData.memos.filter(m => m.id !== state.activeMemoId);
+      state.activeMemoId = appData.memos[0]?.id || null;
+      saveData();
+      renderMemosView();
+    }
+
+    function execMemoCmd(cmd) {
+      document.execCommand(cmd, false, null);
+      updateActiveMemo();
+    }
+
+    function insertMemoCheckbox() {
+      document.execCommand("insertHTML", false, "<div>☐ 할 일 항목</div>");
+      updateActiveMemo();
+    }
+
+    function populateProjectSelect(selectId, selectedId = null) {
+      const sel = document.getElementById(selectId);
+      sel.innerHTML = appData.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+      if (selectedId && appData.categories.some(c => c.id === selectedId)) {
+        sel.value = selectedId;
+      } else if (state.projectFilter !== "all") {
+        sel.value = state.projectFilter;
+      }
+    }
+
+    function updateSubCategoryOptions(selectedSub = null) {
+      const projId = document.getElementById("inpProject").value;
+      const proj = getProject(projId);
+      const subSel = document.getElementById("inpSub");
+      const subs = proj.subs && proj.subs.length ? proj.subs : ["일반"];
+      subSel.innerHTML = subs.map(s => `<option value="${s}">${s}</option>`).join("");
+      if (selectedSub && subs.includes(selectedSub)) {
+        subSel.value = selectedSub;
+      } else if (state.subFilter !== "all" && subs.includes(state.subFilter)) {
+        subSel.value = state.subFilter;
+      }
+    }
+
+    function openAddModal(prefillDate = null) {
+      if (state.tab === "memos") {
+        createNewMemo();
+        return;
+      }
+      document.getElementById("itemModalTitle").textContent = "새 항목 추가";
+      document.getElementById("editItemId").value = "";
+      document.getElementById("inpTitle").value = "";
+      document.getElementById("inpDate").value = prefillDate || state.selectedDate || todayYMD;
+      document.getElementById("inpTime").value = "";
+      document.getElementById("inpStatus").value = "doing";
+      document.getElementById("inpPriority").value = "mid";
+      document.getElementById("btnDeleteItem").style.display = "none";
+
+      populateProjectSelect("inpProject");
+      updateSubCategoryOptions();
+      document.getElementById("itemModal").classList.add("open");
+      setTimeout(() => document.getElementById("inpTitle").focus(), 50);
+    }
+
+    function openEditModal(id) {
+      const item = appData.items.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById("itemModalTitle").textContent = "항목 수정";
+      document.getElementById("editItemId").value = item.id;
+      document.getElementById("inpTitle").value = item.title;
+      document.getElementById("inpDate").value = item.date;
+      document.getElementById("inpTime").value = item.time || "";
+      document.getElementById("inpStatus").value = item.status;
+      document.getElementById("inpPriority").value = item.priority;
+      document.getElementById("btnDeleteItem").style.display = "inline-flex";
+
+      populateProjectSelect("inpProject", item.project);
+      updateSubCategoryOptions(item.sub);
+      document.getElementById("itemModal").classList.add("open");
+    }
+
+    function saveItemFromModal() {
+      const title = document.getElementById("inpTitle").value.trim();
+      if (!title) return alert("제목을 입력해 주세요.");
+
+      const editId = document.getElementById("editItemId").value;
+      const payload = {
+        id: editId || ("i_" + Date.now()),
+        title,
+        project: document.getElementById("inpProject").value,
+        sub: document.getElementById("inpSub").value,
+        date: document.getElementById("inpDate").value || todayYMD,
+        time: document.getElementById("inpTime").value.trim(),
+        status: document.getElementById("inpStatus").value,
+        priority: document.getElementById("inpPriority").value
+      };
+
+      if (editId) {
+        const idx = appData.items.findIndex(i => i.id === editId);
+        if (idx !== -1) appData.items[idx] = payload;
+      } else {
+        appData.items.push(payload);
+      }
+
+      saveData();
+      closeModal("itemModal");
+      renderAll();
+    }
+
+    function deleteCurrentEditingItem() {
+      const editId = document.getElementById("editItemId").value;
+      if (!editId) return;
+      appData.items = appData.items.filter(i => i.id !== editId);
+      saveData();
+      closeModal("itemModal");
+      renderAll();
+    }
+
+    function openCategoryModal() {
+      const sel = document.getElementById("catExistingProject");
+      sel.innerHTML = `<option value="__new__">+ 새 프로젝트 만들기</option>` +
+        appData.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+      sel.value = "__new__";
+      document.getElementById("newProjectName").value = "";
+      document.getElementById("newSubName").value = "";
+      toggleNewProjectFields();
+      document.getElementById("categoryModal").classList.add("open");
+    }
+
+    function toggleNewProjectFields() {
+      const val = document.getElementById("catExistingProject").value;
+      document.getElementById("newProjectFields").style.display = val === "__new__" ? "block" : "none";
+    }
+
+    function saveCategory() {
+      const selVal = document.getElementById("catExistingProject").value;
+      const subName = document.getElementById("newSubName").value.trim();
+
+      if (selVal === "__new__") {
+        const projName = document.getElementById("newProjectName").value.trim();
+        const color = document.getElementById("newProjectColor").value;
+        if (!projName) return alert("새 프로젝트 이름을 입력해 주세요.");
+        const newId = "proj_" + Date.now();
+        appData.categories.push({
+          id: newId,
+          name: projName,
+          color,
+          subs: subName ? [subName] : ["일반"]
+        });
+      } else {
+        if (!subName) return alert("추가할 세부 카테고리 이름을 입력해 주세요.");
+        const cat = appData.categories.find(c => c.id === selVal);
+        if (cat && !cat.subs.includes(subName)) {
+          cat.subs.push(subName);
+        }
+      }
+
+      saveData();
+      closeModal("categoryModal");
+      renderSidebarAndFilters();
+    }
+
+    function openBackupModal() {
+      document.getElementById("backupModal").classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mp-planner-backup-${todayYMD}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.categories || !parsed.items || !parsed.todos || !parsed.memos) {
+            return alert("유효한 플래너 백업 파일이 아닙니다.");
+          }
+          appData = parsed;
+          state.activeMemoId = appData.memos[0]?.id || null;
+          saveData();
+          closeModal("backupModal");
+          renderAll();
+          alert("복원이 완료되었습니다.");
+        } catch (err) {
+          alert("JSON 파일을 읽는 중 오류가 발생했습니다.");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function resetToSampleData() {
+      if (!confirm("현재 로컬 데이터를 지우고 기본 샘플 데이터로 되돌릴까요?")) return;
+      appData = JSON.parse(JSON.stringify(defaultData));
+      state.activeMemoId = appData.memos[0]?.id || null;
+      saveData();
+      closeModal("backupModal");
+      renderAll();
+    }
+
+    function renderAll() {
+      renderSidebarAndFilters();
+      renderTopHeader();
+      if (state.tab === "calendar") renderCalendarView();
+      else if (state.tab === "tasks") renderTasksView();
+      else if (state.tab === "todos") renderTodosView();
+      else if (state.tab === "memos") renderMemosView();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
